@@ -485,6 +485,7 @@
     if (Math.abs(off) < 120) { note.textContent = ''; return; }
     var abs = Math.abs(off);
     var hh = Math.floor(abs / 3600), mm = Math.round((abs % 3600) / 60);
+    if (mm === 60) { hh += 1; mm = 0; }   // иначе получится «34 ч 60 мин»
     var amount = hh ? (hh + ' ч' + (mm ? ' ' + mm + ' мин' : '')) : (mm + ' мин');
     // skew > 0 → локальные часы отстают от сети (им нужно добавить время)
     note.textContent = 'Время сверено по сети: часы вашего устройства ' +
