@@ -486,8 +486,9 @@
     var abs = Math.abs(off);
     var hh = Math.floor(abs / 3600), mm = Math.round((abs % 3600) / 60);
     var amount = hh ? (hh + ' ч' + (mm ? ' ' + mm + ' мин' : '')) : (mm + ' мин');
+    // skew > 0 → локальные часы отстают от сети (им нужно добавить время)
     note.textContent = 'Время сверено по сети: часы вашего устройства ' +
-      (off < 0 ? 'отстают' : 'спешат') + ' на ' + amount;
+      (off > 0 ? 'отстают' : 'спешат') + ' на ' + amount;
   }
 
   function plural(n, one, few, many){
