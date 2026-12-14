@@ -153,6 +153,11 @@
   }
   .facts b{color:#dce6f6;font-weight:600}
   .facts .sep{opacity:.35}
+  .clock-note{
+    margin-top:9px;font-size:12px;color:#b48a5a;
+    min-height:0;
+  }
+  .clock-note:empty{display:none}
 
   /* ─── погода ────────────────────────────────────────────── */
   .weather{
@@ -387,6 +392,7 @@
     <span class="sep">·</span>
     <span id="weeksFact">—</span>
   </div>
+  <p class="clock-note" id="clockNote"></p>
 
   <!-- ── погода ─────────────────────────────────────────── -->
   <section class="weather" aria-label="Погода в Домбае на пять дней">
@@ -445,6 +451,45 @@
 
   function pad(n){ return n < 10 ? '0' + n : '' + n; }
 
+  /* ── сверка часов ────────────────────────────────────────────────────────
+     Часы на устройстве посетителя могут врать (отставать/спешить на часы).
+     Берём точное время из заголовка Date ответа сервера и считаем поправку,
+     чтобы отсчёт был одинаковым на всех устройствах.                      */
+  var skewMs = 0;        // поправка к локальным часам
+  var clockSynced = false;
+
+  function nowMs(){ return Date.now() + skewMs; }
+
+  function syncClock(){
+    var t0 = Date.now();
+    fetch(location.pathname + '?clock=' + t0, { method: 'HEAD', cache: 'no-store' })
+      .then(function(r){
+        var t1 = Date.now();
+        var hdr = r.headers.get('date');
+        if (!hdr) throw new Error('no date header');
+        var serverMs = Date.parse(hdr);
+        if (!isFinite(serverMs)) throw new Error('bad date header');
+        // Date округлён до секунды — берём её середину и середину запроса
+        skewMs = (serverMs + 500) - Math.round((t0 + t1) / 2);
+        clockSynced = true;
+        showClockNote();
+        tick();
+      })
+      .catch(function(){ /* нет сети — считаем по локальным часам */ });
+  }
+
+  function showClockNote(){
+    var note = document.getElementById('clockNote');
+    if (!note) return;
+    var off = Math.round(skewMs / 1000);
+    if (Math.abs(off) < 120) { note.textContent = ''; return; }
+    var abs = Math.abs(off);
+    var hh = Math.floor(abs / 3600), mm = Math.round((abs % 3600) / 60);
+    var amount = hh ? (hh + ' ч' + (mm ? ' ' + mm + ' мин' : '')) : (mm + ' мин');
+    note.textContent = 'Время сверено по сети: часы вашего устройства ' +
+      (off < 0 ? 'отстают' : 'спешат') + ' на ' + amount;
+  }
+
   function plural(n, one, few, many){
     var a = Math.abs(n) % 100, b = a % 10;
     if (a > 10 && a < 20) return many;
@@ -469,7 +514,7 @@
   }
 
   function tick(){
-    var diff = TARGET.getTime() - Date.now();
+    var diff = TARGET.getTime() - nowMs();
 
     if (diff <= 0){
       document.body.classList.add('done');
@@ -507,10 +552,14 @@
 
   function loop(){
     tick();
-    setTimeout(loop, 1000 - (Date.now() % 1000) + 12);
+    setTimeout(loop, 1000 - (nowMs() % 1000) + 12);
   }
   loop();
-  document.addEventListener('visibilitychange', function(){ if (!document.hidden) tick(); });
+  syncClock();                                   // уточняем время по сети
+  setInterval(syncClock, 30 * 60 * 1000);        // и повторяем раз в полчаса
+  document.addEventListener('visibilitychange', function(){
+    if (!document.hidden){ syncClock(); tick(); }
+  });
 
   /* ══════════════ ПОГОДА ДОМБАЯ ══════════════ */
   // Координаты курорта Домбай (КЧР)
